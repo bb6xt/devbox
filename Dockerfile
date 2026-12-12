@@ -10,6 +10,7 @@ RUN apk add --no-cache \
   ca-certificates \
   curl \
   git \
+  gnupg \
   openssh-client
 
 # GitHub CLI (official release binary, arm64/amd64). Bump GH_VERSION deliberately.
