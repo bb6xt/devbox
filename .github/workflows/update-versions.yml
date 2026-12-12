@@ -1,0 +1,95 @@
+name: Update pinned versions
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    name: Check and update versions
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve latest versions
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/latest_versions.py
+
+      - name: Read current versions
+        id: current
+        run: ./scripts/read_versions.sh Dockerfile
+
+      - name: Update Dockerfile
+        id: update
+        env:
+          CURRENT_OPENCODE: ${{ steps.current.outputs.opencode_version }}
+          CURRENT_GH: ${{ steps.current.outputs.gh_version }}
+          LATEST_OPENCODE: ${{ steps.latest.outputs.opencode_version }}
+          LATEST_GH: ${{ steps.latest.outputs.gh_version }}
+        run: ./scripts/update_versions.sh
+
+      - name: Create pull request
+        if: steps.update.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURRENT_OPENCODE: ${{ steps.current.outputs.opencode_version }}
+          CURRENT_GH: ${{ steps.current.outputs.gh_version }}
+          LATEST_OPENCODE: ${{ steps.latest.outputs.opencode_version }}
+          LATEST_GH: ${{ steps.latest.outputs.gh_version }}
+        run: |
+          set -eu
+
+          changes=()
+          body_changes=()
+          if [ "$CURRENT_OPENCODE" != "$LATEST_OPENCODE" ]; then
+            changes+=("opencode to ${LATEST_OPENCODE}")
+            body_changes+=("- OpenCode base: \`${CURRENT_OPENCODE}\` -> \`${LATEST_OPENCODE}\`")
+          fi
+          if [ "$CURRENT_GH" != "$LATEST_GH" ]; then
+            changes+=("gh to ${LATEST_GH}")
+            body_changes+=("- GitHub CLI: \`${CURRENT_GH}\` -> \`${LATEST_GH}\`")
+          fi
+
+          if [ "${#changes[@]}" -eq 0 ]; then
+            echo "No version changes to commit." >&2
+            exit 1
+          fi
+
+          title="chore: bump ${changes[0]}"
+          if [ "${#changes[@]}" -gt 1 ]; then
+            title="chore: bump ${changes[0]} and ${changes[1]}"
+          fi
+
+          body=$(printf '%s\n' \
+            "Automated version bump from the \`Update pinned versions\` workflow." \
+            "" \
+            "${body_changes[@]}" \
+            "" \
+            "Merging to \`main\` will trigger the image build workflow when the Dockerfile change lands.")
+
+          branch="chore/bump-image-versions"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B "$branch"
+          git add Dockerfile README.md
+          git commit -m "$title"
+          git push --force-with-lease origin "$branch"
+
+          existing=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --title "$title" --body "$body"
+            echo "Updated existing PR #$existing"
+          else
+            gh pr create --title "$title" --body "$body" --base main --head "$branch"
+          fi
+
+      - name: No updates needed
+        if: steps.update.outputs.changed != 'true'
+        run: echo "Dockerfile pins are already up to date."
