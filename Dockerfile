@@ -1,6 +1,6 @@
 # Devbox image: opencode + git/gh for a tailnet-only homelab workspace.
 # Base is the official OpenCode image (Alpine, multi-arch). Pin deliberately.
-FROM ghcr.io/anomalyco/opencode:2.5.1
+FROM ghcr.io/anomalyco/opencode:2.7.0
 
 USER root
 
@@ -14,7 +14,7 @@ RUN apk add --no-cache \
   openssh-client
 
 # GitHub CLI (official release binary, arm64/amd64). Bump GH_VERSION deliberately.
-ARG GH_VERSION=2.107.0
+ARG GH_VERSION=2.108.0
 RUN set -eu; \
   arch="$(uname -m)"; \
   case "$arch" in \

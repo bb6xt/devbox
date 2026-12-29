@@ -15,7 +15,7 @@ Tailnet-only OpenCode dev workspace image (arm64) used in my local k3s cluster.
 
 ```bash
 docker buildx build --platform linux/arm64,linux/amd64 \
-  -t ghcr.io/bb6xt/devbox:opencode-2.5.1 \
+  -t ghcr.io/bb6xt/devbox:opencode-2.7.0 \
   -t ghcr.io/bb6xt/devbox:sha-<gitsha> \
   --push .
 ```
